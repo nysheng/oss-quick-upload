@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace OssQuickUpload.Core.Config;
 
@@ -49,6 +50,8 @@ internal sealed class AppConfig
     public int           MaxConcurrency   { get; set; } = 1;    // 见设计 7.2.4：默认串行
     public int           AutoCloseSeconds { get; set; } = 30;
 
+    /// 计算属性，不写进配置文件（否则会让人误以为可以手动改它来开关功能）
+    [JsonIgnore]
     public bool IsOssConfigured =>
         !string.IsNullOrWhiteSpace(Endpoint)
         && !string.IsNullOrWhiteSpace(Bucket)
