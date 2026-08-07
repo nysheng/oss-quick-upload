@@ -1,0 +1,38 @@
+# ---- 编译产物 ----
+bin/
+obj/
+dist/
+publish/
+*.dll
+*.pdb
+*.exe
+
+# ---- IDE ----
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userprefs
+*.DotSettings.user
+
+# ---- 本地配置与数据（含密钥密文，绝不提交）----
+# 正常情况下这些文件在 %LOCALAPPDATA%\OssQuickUpload\ 下，不在仓库里，
+# 这里列出来是防止有人手动拷贝到仓库目录做调试。
+config.json
+history.db
+history.db-*
+checkpoints/
+logs/
+*.log
+
+# ---- NuGet ----
+packages/
+*.nupkg
+.nuget/
+
+# ---- 其他 ----
+Thumbs.db
+desktop.ini
+*.bak
+*.tmp

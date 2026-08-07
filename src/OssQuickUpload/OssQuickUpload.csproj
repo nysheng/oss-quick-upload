@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>OssQuickUpload</AssemblyName>
+    <RootNamespace>OssQuickUpload</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>OSS 快捷上传</Product>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF 项目的隐式 using 不含 System.IO，这里补上，免得每个文件都写一遍 -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aliyun.OSS.SDK.NetCore" Version="2.14.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.10" />
+    <!--
+      Microsoft.Data.Sqlite 10.0.10 默认拉 SQLitePCLRaw 2.1.11，其原生库存在高危漏洞
+      (GHSA-2m69-gcr7-jv3q)。这里直接引用 3.0.5 覆盖传递依赖，原生库升级到 sqlite 3.53.4。
+      兼容性已实测：CREATE/INSERT/UPSERT(ON CONFLICT DO UPDATE)/SELECT 均正常。
+    -->
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+  </ItemGroup>
+
+</Project>

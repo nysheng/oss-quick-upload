@@ -1,0 +1,108 @@
+﻿<Window x:Class="OssQuickUpload.Views.UploadWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:OssQuickUpload.Views"
+        Title="OSS 快捷上传"
+        Width="520" SizeToContent="Height"
+        MinHeight="120"
+        WindowStyle="SingleBorderWindow"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="True"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13"
+        Background="White">
+
+    <Window.Resources>
+        <v:StateToIconConverter x:Key="StateIcon"/>
+        <v:StateToBrushConverter x:Key="StateBrush"/>
+        <v:StateVisibilityConverter x:Key="StateVisibility"/>
+    </Window.Resources>
+
+    <Border Padding="14,12">
+        <DockPanel>
+
+            <!-- 标题 -->
+            <TextBlock DockPanel.Dock="Top" x:Name="HeaderText"
+                       FontWeight="SemiBold" FontSize="14" Foreground="#111827"
+                       Margin="0,0,0,10"/>
+
+            <!-- 底部 -->
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <TextBlock x:Name="ToastText" Style="{StaticResource Hint}"
+                           Foreground="#B45309" Visibility="Collapsed"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                    <TextBlock x:Name="CountdownText" Style="{StaticResource Hint}"
+                               VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button x:Name="CopyAllButton" Content="复制全部命令"
+                            Click="CopyAll_Click" Visibility="Collapsed"/>
+                    <Button Content="查看历史" Click="History_Click"/>
+                    <Button Content="关闭" Click="Close_Click"/>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 任务列表：超过 5 条出现内部滚动条，窗体不再长高 -->
+            <ScrollViewer x:Name="ListScroller" VerticalScrollBarVisibility="Auto" MaxHeight="260">
+                <ItemsControl x:Name="TaskList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Padding="6,5" Margin="0,1" CornerRadius="4">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                                                <Setter Property="Background" Value="#FEF08A"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="22"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="0"
+                                               Text="{Binding State, Converter={StaticResource StateIcon}}"
+                                               Foreground="{Binding State, Converter={StaticResource StateBrush}}"
+                                               FontWeight="Bold" VerticalAlignment="Center"/>
+
+                                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding FileName}"
+                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                               ToolTip="{Binding LocalPath}"/>
+
+                                    <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal">
+                                        <Button Content="复制" Style="{StaticResource MiniButton}"
+                                                Click="CopyOne_Click" Tag="{Binding}"
+                                                Visibility="{Binding State, Converter={StaticResource StateVisibility}, ConverterParameter=Success}"/>
+                                        <Button Content="重试" Style="{StaticResource MiniButton}"
+                                                Click="Retry_Click" Tag="{Binding}"
+                                                Visibility="{Binding State, Converter={StaticResource StateVisibility}, ConverterParameter=Failed}"/>
+                                    </StackPanel>
+
+                                    <ProgressBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                                 Height="4" Margin="0,4,0,2"
+                                                 Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"
+                                                 Foreground="#2563EB" BorderThickness="0" Background="#E5E7EB"
+                                                 Visibility="{Binding State, Converter={StaticResource StateVisibility}, ConverterParameter=Uploading}"/>
+
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2"
+                                               Text="{Binding StatusText}" FontSize="12"
+                                               Foreground="{Binding State, Converter={StaticResource StateBrush}}"
+                                               TextWrapping="Wrap"/>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>
