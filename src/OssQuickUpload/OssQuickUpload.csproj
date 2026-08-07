@@ -11,7 +11,14 @@
     <Version>1.0.0</Version>
     <Product>OSS 快捷上传</Product>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+    <!-- exe 在资源管理器/任务栏显示的图标 -->
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 同一个 ico 也作为资源嵌入，供各窗口的 Icon 属性引用 -->
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- WPF 项目的隐式 using 不含 System.IO，这里补上，免得每个文件都写一遍 -->

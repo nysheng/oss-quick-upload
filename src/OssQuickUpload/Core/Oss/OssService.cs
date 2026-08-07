@@ -143,9 +143,11 @@ internal sealed class OssService
         metadata.UserMetadata["device"]   = _config.DeviceId;
         metadata.UserMetadata["origname"] = Uri.EscapeDataString(Path.GetFileName(localFilePath));
 
+        long fileSize = new FileInfo(localFilePath).Length;
+
         var request = new UploadObjectRequest(_config.Bucket, objectKey, localFilePath)
         {
-            PartSize            = 8 * 1024 * 1024,   // 8MB
+            PartSize            = CalculatePartSize(fileSize),
             ParallelThreadCount = 4,                 // 单文件内部并发，足以跑满上行带宽
             CheckpointDir       = AppPaths.CheckpointDir,
             Metadata            = metadata,
@@ -160,6 +162,26 @@ internal sealed class OssService
         client.ResumableUploadObject(request);
     }
 
+    /// <summary>
+    /// 计算分片大小。
+    ///
+    /// OSS 规定一次分片上传最多 10000 个分片。若固定用 8MB，文件超过
+    /// 8MB × 10000 ≈ 78 GiB 就会失败。这里在超过阈值时按文件大小自动放大分片，
+    /// 使任意大小的文件都能上传（OSS 单对象上限 48.8 TB）。
+    /// </summary>
+    internal static long CalculatePartSize(long fileSize)
+    {
+        const long basePartSize = 8L * 1024 * 1024;  // 8MB，绝大多数文件用这个就够
+        const int  targetParts  = 9000;              // 相对 10000 上限留一成余量
+        const long oneMb        = 1024 * 1024;
+
+        if (fileSize <= basePartSize * targetParts) return basePartSize;
+
+        // 向上取整到整数 MB，避免出现奇怪的分片尺寸
+        long needed = (long)Math.Ceiling(fileSize / (double)targetParts);
+        return (long)Math.Ceiling(needed / (double)oneMb) * oneMb;
+    }
+
     // ------------------------------------------------------------------
     // 预签名 URL
     // ------------------------------------------------------------------
@@ -171,12 +193,17 @@ internal sealed class OssService
     /// </summary>
     public string GeneratePresignedUrl(string objectKey, string downloadFileName)
     {
-        // V4 签名硬上限 7 天，超出会被 OSS 拒签
+        // V4 签名硬上限 7 天（604800 秒），超出会被 OSS 以 400 Bad Request 拒绝
         int days = Math.Clamp(_config.UrlExpireDays, 1, 7);
 
         var request = new GeneratePresignedUriRequest(_config.Bucket, objectKey, SignHttpMethod.Get)
         {
-            Expiration      = DateTime.Now.AddDays(days),
+            // 必须用 UtcNow，不能用 Now。
+            // SDK 计算 x-oss-expires 时是拿这个值直接减 UTC 当前时间，不做时区换算，
+            // 传本地时间会凭空多出一个时区偏移量：东八区下 AddDays(7) 会算成 633599 秒
+            // （> 604800），OSS 直接返回 400；AddDays(1) 则会算成 32 小时，
+            // 不报错但链接有效期比设定的长 8 小时。
+            Expiration      = DateTime.UtcNow.AddDays(days),
             ResponseHeaders = new ResponseHeaderOverrides
             {
                 ContentDisposition = BuildContentDisposition(downloadFileName),

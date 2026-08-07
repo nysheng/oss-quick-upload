@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using OssQuickUpload.Core;
 using OssQuickUpload.Core.Config;
 using OssQuickUpload.Core.Device;
 using OssQuickUpload.Core.History;
@@ -41,9 +42,9 @@ public sealed class HistoryItem
 
     public Brush StatusBrush => Record.UploadStatus switch
     {
-        "FAILED" or "CANCELLED" => Brushes.Firebrick,
-        "UPLOADING"             => Brushes.DarkOrange,
-        _ => Record.RemoteStatus == "EXISTS" ? Brushes.Green : Brushes.Gray,
+        "FAILED" or "CANCELLED" => ThemeBrushes.Danger,
+        "UPLOADING"             => ThemeBrushes.Warning,
+        _ => Record.RemoteStatus == "EXISTS" ? ThemeBrushes.Success : ThemeBrushes.Faint,
     };
 }
 
@@ -60,7 +61,8 @@ public partial class MainWindow : Window
         _history = App.Current.History;
         RecordList.ItemsSource = _items;
 
-        DeviceText.Text = DeviceIdentity.DisplayName(App.Current.Config);
+        VersionText.Text = AppInfo.Version;
+        DeviceText.Text  = DeviceIdentity.DisplayName(App.Current.Config);
 
         LoadFromDatabase();
         Reconcile();   // 打开即以 OSS 为准对一次账
@@ -178,7 +180,7 @@ public partial class MainWindow : Window
     private void SetStatus(string message, bool error)
     {
         StatusText.Text = message;
-        StatusText.Foreground = error ? Brushes.Firebrick : Brushes.Gray;
+        StatusText.Foreground = error ? ThemeBrushes.Danger : ThemeBrushes.Muted;
     }
 
     // ------------------------------------------------------------------

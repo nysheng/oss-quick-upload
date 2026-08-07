@@ -1,5 +1,7 @@
-﻿using System.Windows;
+﻿using System.Diagnostics;
+using System.Windows;
 using System.Windows.Controls;
+using OssQuickUpload.Core;
 using OssQuickUpload.Core.Config;
 using OssQuickUpload.Core.Device;
 using OssQuickUpload.Core.Oss;
@@ -32,6 +34,7 @@ public partial class SettingsWindow : Window
         ExpireDaysBox.Text   = _config.UrlExpireDays.ToString();
         ConcurrencyBox.Text  = _config.MaxConcurrency.ToString();
         AutoCloseBox.Text    = _config.AutoCloseSeconds.ToString();
+        MenuTextBox.Text     = _config.NormalizedMenuText();
         AutoCopyBox.IsChecked = _config.AutoCopyCommand;
 
         CommandFormatBox.SelectedIndex = _config.CommandFormat switch
@@ -46,7 +49,8 @@ public partial class SettingsWindow : Window
             ? "尚未设置。"
             : "已保存（不显示明文）。留空表示保持不变，需要更换时才重新输入。";
 
-        EndpointBox.LostFocus += (_, _) => UpdateRegionHint();
+        // 改用 TextChanged 而非 LostFocus：边打字边给区域反馈，比等失焦才提示更早暴露格式错误
+        EndpointBox.TextChanged += (_, _) => UpdateRegionHint();
         UpdateRegionHint();
         UpdateMenuStatus();
 
@@ -54,23 +58,83 @@ public partial class SettingsWindow : Window
         {
             Win11Hint.Text = "Windows 11 提示：菜单项位于右键菜单的【显示更多选项】中（或按 Shift+F10 直接打开旧版菜单）。";
         }
+
+        LoadAbout();
     }
 
+    private void LoadAbout()
+    {
+        AboutVersionText.Text   = AppInfo.Version;
+        AboutDeveloperText.Text = AppInfo.Developer;
+
+        AboutMailText.Text = AppInfo.Email;
+        AboutMailLink.NavigateUri = new Uri(AppInfo.MailToUri);
+
+        // 仓库地址没配时整行隐藏，不显示一个空链接
+        if (string.IsNullOrWhiteSpace(AppInfo.RepositoryUrl))
+        {
+            AboutRepoLabel.Visibility = Visibility.Collapsed;
+            AboutRepoRow.Visibility   = Visibility.Collapsed;
+            return;
+        }
+
+        AboutRepoText.Text = AppInfo.RepositoryUrl;
+        AboutRepoLink.NavigateUri = new Uri(AppInfo.RepositoryUrl);
+    }
+
+    /// <summary>
+    /// 用系统默认程序打开链接。必须显式 UseShellExecute=true——
+    /// .NET Core 起该属性默认为 false，直接把 URL 当可执行文件路径会抛异常。
+    /// </summary>
+    private void Link_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"无法打开链接：{ex.Message}", "OSS 快捷上传",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        e.Handled = true;
+    }
+
+    /// <summary>
+    /// 实时反馈 Endpoint 是否可用。V4 签名必须有 region，而 region 是从 Endpoint 推导的，
+    /// 填错了要到上传时才报错，所以在这里就给出结论。
+    /// </summary>
     private void UpdateRegionHint()
     {
-        string region = AppConfig.ResolveRegion(EndpointBox.Text);
-        RegionHint.Text = string.IsNullOrEmpty(region)
-            ? "无法从该 Endpoint 推导区域，请填写形如 oss-cn-chengdu.aliyuncs.com 的地址。"
-            : $"识别到区域：{region}（V4 签名必需）";
+        string endpoint = EndpointBox.Text.Trim();
+
+        if (string.IsNullOrEmpty(endpoint))
+        {
+            RegionHint.Text = "格式：oss-<区域>.aliyuncs.com，例如 oss-cn-chengdu.aliyuncs.com";
+            RegionHint.Foreground = ThemeBrushes.Faint;
+            return;
+        }
+
+        string region = AppConfig.ResolveRegion(endpoint);
+
+        if (string.IsNullOrEmpty(region))
+        {
+            // 最常见的错法：把 Bucket 域名（含 Bucket 名前缀）当成 Endpoint 粘进来
+            RegionHint.Text = "无法识别区域。这里要填 Endpoint（oss-cn-chengdu.aliyuncs.com），不是 Bucket 域名。";
+            RegionHint.Foreground = ThemeBrushes.Danger;
+        }
+        else
+        {
+            RegionHint.Text = $"识别到区域：{region}";
+            RegionHint.Foreground = ThemeBrushes.Success;
+        }
     }
 
     private void UpdateMenuStatus()
     {
         bool registered = ContextMenuRegistrar.IsRegistered();
         MenuStatusText.Text = registered ? "● 已开启" : "○ 未开启";
-        MenuStatusText.Foreground = registered
-            ? System.Windows.Media.Brushes.Green
-            : System.Windows.Media.Brushes.Gray;
+        MenuStatusText.Foreground = registered ? ThemeBrushes.Success : ThemeBrushes.Faint;
         MenuToggleButton.Content = registered ? "关闭右键上传" : "开启右键上传";
     }
 
@@ -79,7 +143,7 @@ public partial class SettingsWindow : Window
         try
         {
             if (ContextMenuRegistrar.IsRegistered()) ContextMenuRegistrar.Unregister();
-            else ContextMenuRegistrar.Register();
+            else ContextMenuRegistrar.Register(MenuTextBox.Text);
 
             UpdateMenuStatus();
         }
@@ -90,25 +154,30 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private void ResetMenuText_Click(object sender, RoutedEventArgs e)
+    {
+        MenuTextBox.Text = AppConfig.DefaultContextMenuText;
+    }
+
     private void Test_Click(object sender, RoutedEventArgs e)
     {
         if (!TryCollect(out AppConfig candidate, out string validationError))
         {
             TestResult.Text = validationError;
-            TestResult.Foreground = System.Windows.Media.Brushes.Firebrick;
+            TestResult.Foreground = ThemeBrushes.Danger;
             return;
         }
 
         if (!candidate.IsOssConfigured)
         {
             TestResult.Text = "请先填完 Endpoint / Bucket / AccessKeyId / AccessKeySecret。";
-            TestResult.Foreground = System.Windows.Media.Brushes.Firebrick;
+            TestResult.Foreground = ThemeBrushes.Danger;
             return;
         }
 
         TestButton.IsEnabled = false;
         TestResult.Text = "正在测试…";
-        TestResult.Foreground = System.Windows.Media.Brushes.Gray;
+        TestResult.Foreground = ThemeBrushes.Muted;
 
         Task.Run(() =>
         {
@@ -118,9 +187,7 @@ public partial class SettingsWindow : Window
             Dispatcher.Invoke(() =>
             {
                 TestResult.Text = message;
-                TestResult.Foreground = ok
-                    ? System.Windows.Media.Brushes.Green
-                    : System.Windows.Media.Brushes.Firebrick;
+                TestResult.Foreground = ok ? ThemeBrushes.Success : ThemeBrushes.Danger;
                 TestButton.IsEnabled = true;
             });
         });
@@ -155,6 +222,7 @@ public partial class SettingsWindow : Window
         config.AccessKeyId = AccessKeyIdBox.Text.Trim();
         config.KeyPrefix   = PrefixBox.Text.Trim();
         config.DeviceAlias = AliasBox.Text.Trim();
+        config.ContextMenuText = MenuTextBox.Text.Trim();
 
         // 密码框留空 = 保持原密钥不变
         string secret = SecretBox.Password;

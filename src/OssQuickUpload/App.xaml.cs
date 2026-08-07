@@ -49,7 +49,8 @@ public partial class App : Application
         switch (mode)
         {
             case "register":
-                ContextMenuRegistrar.Register();
+                // 这条分支在主流程加载配置之前，单独读一次取用户设置的菜单文案
+                ContextMenuRegistrar.Register(ConfigStore.Load().NormalizedMenuText());
                 Shutdown(0);
                 return;
             case "unregister":
@@ -83,8 +84,8 @@ public partial class App : Application
         DeviceIdentity.GetOrCreate(_config);
         if (beforeDeviceId != _config.DeviceId) ConfigStore.Save(_config);
 
-        // exe 被移动过的话注册表里的路径会失效，这里自愈
-        ContextMenuRegistrar.RepairIfStale();
+        // exe 被移动过 或 菜单文案与配置不一致时，就地修正注册表
+        ContextMenuRegistrar.RepairIfNeeded(_config.ContextMenuText);
 
         _history = new HistoryRepository();
         _queue   = new UploadQueue(Dispatcher, _history, _config);
@@ -209,6 +210,10 @@ public partial class App : Application
             _config = dialog.Result;
             ConfigStore.Save(_config);
             if (_queue is not null) _queue.Config = _config;
+
+            // 菜单文案可能被改过；已注册的话立刻同步，免得要重启才生效
+            if (ContextMenuRegistrar.IsRegistered())
+                ContextMenuRegistrar.Register(_config.NormalizedMenuText());
         }
         return saved;
     }

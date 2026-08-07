@@ -16,8 +16,8 @@ namespace OssQuickUpload.Core.Shell;
 internal static class ContextMenuRegistrar
 {
     /// `*` = 所有文件类型。文件夹是 Directory\shell，v1 不支持。
+    /// 注意：这个键名是内部标识，不是显示文案，改了会导致旧注册项残留，不要动。
     private const string KeyPath = @"Software\Classes\*\shell\OssQuickUpload";
-    private const string MenuText = "上传到 OSS";
 
     /// <summary>
     /// 当前 exe 的完整路径。
@@ -54,12 +54,26 @@ internal static class ContextMenuRegistrar
         catch (Exception) { return false; }
     }
 
-    public static void Register()
+    /// <summary>当前注册的菜单文案；未注册时返回空串。</summary>
+    public static string RegisteredText()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(KeyPath);
+            return key?.GetValue(null) as string ?? string.Empty;
+        }
+        catch (Exception) { return string.Empty; }
+    }
+
+    public static void Register(string menuText)
     {
         string exe = CurrentExePath;
+        string text = string.IsNullOrWhiteSpace(menuText)
+            ? Config.AppConfig.DefaultContextMenuText
+            : menuText.Trim();
 
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath);
-        key.SetValue(null, MenuText);
+        key.SetValue(null, text);
         key.SetValue("Icon", $"{exe},0");
         // 限制系统单次传递的文件数，配合队列聚合一起用
         key.SetValue("MultiSelectModel", "Player");
@@ -74,11 +88,22 @@ internal static class ContextMenuRegistrar
         catch (Exception) { /* 本来就没有 */ }
     }
 
-    /// <summary>已注册但路径过期时自动修正。返回是否做了修复。</summary>
-    public static bool RepairIfStale()
+    /// <summary>
+    /// 已注册的情况下，若 exe 路径已失效或菜单文案与配置不一致，就地修正。
+    /// 返回是否做了修复。
+    /// </summary>
+    public static bool RepairIfNeeded(string expectedMenuText)
     {
-        if (!IsRegistered() || !IsPathStale()) return false;
-        Register();
+        if (!IsRegistered()) return false;
+
+        string expected = string.IsNullOrWhiteSpace(expectedMenuText)
+            ? Config.AppConfig.DefaultContextMenuText
+            : expectedMenuText.Trim();
+
+        bool textStale = !string.Equals(RegisteredText(), expected, StringComparison.Ordinal);
+        if (!IsPathStale() && !textStale) return false;
+
+        Register(expected);
         return true;
     }
 }

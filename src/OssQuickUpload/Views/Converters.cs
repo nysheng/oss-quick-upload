@@ -27,25 +27,20 @@ public sealed class StateToIconConverter : IValueConverter
         => throw new NotSupportedException();
 }
 
-/// <summary>UploadState -> 颜色</summary>
+/// <summary>UploadState -> 颜色（取自 Theme.xaml，不在这里写死色值）</summary>
 public sealed class StateToBrushConverter : IValueConverter
 {
-    private static readonly SolidColorBrush Gray    = new(Color.FromRgb(0x9C, 0xA3, 0xAF));
-    private static readonly SolidColorBrush Blue    = new(Color.FromRgb(0x25, 0x63, 0xEB));
-    private static readonly SolidColorBrush Green   = new(Color.FromRgb(0x16, 0xA3, 0x4A));
-    private static readonly SolidColorBrush Red     = new(Color.FromRgb(0xDC, 0x26, 0x26));
-
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         => value is UploadState s
             ? s switch
             {
-                UploadState.Success   => Green,
-                UploadState.Failed    => Red,
-                UploadState.Uploading => Blue,
-                UploadState.Hashing   => Blue,
-                _                     => Gray,
+                UploadState.Success   => ThemeBrushes.Success,
+                UploadState.Failed    => ThemeBrushes.Danger,
+                UploadState.Uploading => ThemeBrushes.Accent,
+                UploadState.Hashing   => ThemeBrushes.Accent,
+                _                     => ThemeBrushes.Faint,
             }
-            : Gray;
+            : ThemeBrushes.Faint;
 
     public object ConvertBack(object value, Type t, object p, CultureInfo c)
         => throw new NotSupportedException();

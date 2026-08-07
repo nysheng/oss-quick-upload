@@ -104,6 +104,11 @@ internal sealed class UploadQueue
             added++;
         }
 
+        // 全部文件都在入队阶段就被判定无效（不存在/重复）时，消费者线程根本不会被唤醒，
+        // Drained 就永远不会触发，浮窗也就不会进入自动关闭倒计时。这里补一次。
+        if (!HasPendingWork)
+            _dispatcher.BeginInvoke(() => Drained?.Invoke(this, EventArgs.Empty));
+
         return added;
     }
 

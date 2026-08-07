@@ -3,89 +3,137 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:OssQuickUpload.Views"
         Title="OSS 快捷上传"
-        Width="920" Height="640" MinWidth="760" MinHeight="480"
+        Icon="/Assets/app.ico"
+        Width="860" Height="580" MinWidth="720" MinHeight="470"
         WindowStartupLocation="CenterScreen"
-        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="13"
-        Background="#FAFAFA">
+        FontFamily="{StaticResource Font.UI}"
+        Background="{StaticResource Brush.Bg}">
 
     <Window.Resources>
         <v:FileSizeConverter x:Key="FileSize"/>
     </Window.Resources>
 
-    <DockPanel Margin="14">
+    <DockPanel Margin="20,16,20,18">
 
-        <!-- 顶部工具条 -->
-        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="设备：" Style="{StaticResource FieldLabel}" Margin="0"/>
-                <TextBlock x:Name="DeviceText" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <CheckBox x:Name="ShowExpiredBox" Content="显示已过期记录"
-                          VerticalAlignment="Center" Margin="20,0,0,0"
-                          Checked="ShowExpired_Changed" Unchecked="ShowExpired_Changed"/>
-            </StackPanel>
+        <!-- ============ 顶部 ============ -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+            <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="/Assets/app.ico" Width="22" Height="22"
+                           RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="OSS 快捷上传" Style="{StaticResource T.Title}"
+                               Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="VersionText" Style="{StaticResource T.Caption}"
+                               Margin="9,0,0,0" VerticalAlignment="Bottom" Padding="0,0,0,3"/>
+                </StackPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <TextBlock x:Name="StatusText" Style="{StaticResource Hint}"
-                           VerticalAlignment="Center" Margin="0,0,10,0" MaxWidth="360"/>
-                <Button Content="刷新对账" x:Name="RefreshButton" Click="Refresh_Click"/>
-                <Button Content="设置" Click="Settings_Click"/>
-            </StackPanel>
-        </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="刷新对账" x:Name="RefreshButton"
+                            Style="{StaticResource Btn}" Click="Refresh_Click"/>
+                    <Button Content="设置" Style="{StaticResource Btn}" Click="Settings_Click"/>
+                </StackPanel>
+            </Grid>
 
-        <!-- 底部命令预览 -->
-        <Border DockPanel.Dock="Bottom" Background="White" BorderBrush="#E5E7EB" BorderThickness="1"
-                CornerRadius="4" Padding="12,10" Margin="0,10,0,0">
+            <Grid Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="设备" Style="{StaticResource T.Label}"/>
+                    <TextBlock x:Name="DeviceText" Style="{StaticResource T.Body}"
+                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <Border Width="1" Height="12" Background="{StaticResource Brush.HairlineStrong}"
+                            Margin="14,0"/>
+                    <CheckBox x:Name="ShowExpiredBox" Content="显示已过期记录"
+                              Style="{StaticResource Check}"
+                              Checked="ShowExpired_Changed" Unchecked="ShowExpired_Changed"/>
+                </StackPanel>
+
+                <TextBlock x:Name="StatusText" Style="{StaticResource T.Caption}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                           MaxWidth="420" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </Grid>
+        </StackPanel>
+
+        <!-- ============ 底部：命令预览 ============ -->
+        <Border DockPanel.Dock="Bottom" Style="{StaticResource Card}"
+                Padding="14,12" Margin="0,14,0,0">
             <DockPanel>
-                <Grid DockPanel.Dock="Top" Margin="0,0,0,6">
-                    <TextBlock Text="下载命令" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="复制命令" x:Name="CopyCommandButton"
-                                Style="{StaticResource PrimaryButton}" Click="CopyCommand_Click"/>
-                    </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,9">
+                    <TextBlock Text="下载命令" Style="{StaticResource T.Section}"
+                               Margin="0" VerticalAlignment="Center"/>
+                    <Button Content="复制命令" x:Name="CopyCommandButton"
+                            Style="{StaticResource BtnPrimary}"
+                            HorizontalAlignment="Right" Click="CopyCommand_Click"/>
                 </Grid>
 
-                <TextBox x:Name="CommandPreview" IsReadOnly="True" AcceptsReturn="True"
-                         TextWrapping="Wrap" Height="72" VerticalScrollBarVisibility="Auto"
-                         FontFamily="Consolas, Microsoft YaHei UI" FontSize="12"
-                         Background="#F9FAFB" BorderBrush="#E5E7EB"/>
+                <TextBox x:Name="CommandPreview" Style="{StaticResource InputMono}"
+                         IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                         Height="64" VerticalScrollBarVisibility="Auto"/>
             </DockPanel>
         </Border>
 
-        <!-- 记录列表 -->
-        <ListView x:Name="RecordList" SelectionChanged="RecordList_SelectionChanged"
-                  BorderBrush="#E5E7EB" Background="White">
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="文件名" Width="330"
-                                    DisplayMemberBinding="{Binding OriginalName}"/>
-                    <GridViewColumn Header="大小" Width="90"
-                                    DisplayMemberBinding="{Binding FileSize, Converter={StaticResource FileSize}}"/>
-                    <GridViewColumn Header="上传时间" Width="140"
-                                    DisplayMemberBinding="{Binding CreatedText}"/>
-                    <GridViewColumn Header="状态" Width="100">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"/>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                    <GridViewColumn Header="操作" Width="170">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="复制" Style="{StaticResource MiniButton}"
-                                            Click="CopyRow_Click" Tag="{Binding}"
-                                            IsEnabled="{Binding IsAvailable}"/>
-                                    <Button Content="删除" Style="{StaticResource MiniButton}"
-                                            Click="DeleteRow_Click" Tag="{Binding}"/>
-                                    <Button Content="移除记录" Style="{StaticResource MiniButton}"
-                                            Click="ForgetRow_Click" Tag="{Binding}"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                </GridView>
-            </ListView.View>
-        </ListView>
+        <!-- ============ 记录列表 ============ -->
+        <Border Style="{StaticResource Card}" Padding="8,6,8,8">
+            <ListView x:Name="RecordList" Style="{StaticResource List}"
+                      SelectionChanged="RecordList_SelectionChanged">
+                <ListView.View>
+                    <GridView ColumnHeaderContainerStyle="{StaticResource ListHeader}">
+                        <GridViewColumn Header="文件名" Width="286">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding OriginalName}" Margin="10,0,0,0"
+                                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                               ToolTip="{Binding OriginalName}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+
+                        <GridViewColumn Header="大小" Width="86">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding FileSize, Converter={StaticResource FileSize}}"
+                                               Margin="10,0,0,0"
+                                               Foreground="{StaticResource Brush.InkMuted}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+
+                        <GridViewColumn Header="上传时间" Width="128">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding CreatedText}" Margin="10,0,0,0"
+                                               Foreground="{StaticResource Brush.InkMuted}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+
+                        <GridViewColumn Header="状态" Width="86">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding StatusText}" Margin="10,0,0,0"
+                                               Foreground="{Binding StatusBrush}"/>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+
+                        <GridViewColumn Header="操作" Width="176">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal" Margin="6,0,0,0">
+                                        <Button Content="复制" Style="{StaticResource BtnGhost}"
+                                                Click="CopyRow_Click" Tag="{Binding}"
+                                                IsEnabled="{Binding IsAvailable}"/>
+                                        <Button Content="删除" Style="{StaticResource BtnGhost}"
+                                                Foreground="{StaticResource Brush.Danger}"
+                                                Click="DeleteRow_Click" Tag="{Binding}"/>
+                                        <Button Content="移除记录" Style="{StaticResource BtnGhost}"
+                                                Foreground="{StaticResource Brush.InkMuted}"
+                                                Click="ForgetRow_Click" Tag="{Binding}"/>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Border>
     </DockPanel>
 </Window>

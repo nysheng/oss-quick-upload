@@ -29,7 +29,10 @@ param(
     [string]$Configuration = 'Release',
 
     # 输出目录（相对于仓库根目录）
-    [string]$OutDir = 'dist'
+    [string]$OutDir = 'dist',
+
+    # 若上一版程序正在运行（会锁住 exe），自动结束它而不是报错退出
+    [switch]$StopRunning
 )
 
 $ErrorActionPreference = 'Stop'
@@ -113,6 +116,35 @@ Write-Ok "主项目: $($target.FullName.Replace($repoRoot, '.'))"
 # 3. 清理旧产物
 # ----------------------------------------------------------------------
 $outPath = Join-Path $repoRoot $OutDir
+
+# 上一版 exe 正在运行时会锁住文件，Remove-Item 会抛 UnauthorizedAccess。
+# 这是"跑一下程序 → 改代码 → 重新打包"循环里最常撞到的坑，给明确提示而不是抛原始报错。
+$running = @(
+    Get-Process -Name 'OssQuickUpload' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -and $_.Path.StartsWith($outPath, [StringComparison]::OrdinalIgnoreCase) }
+)
+
+if ($running.Count -gt 0) {
+    if ($StopRunning) {
+        Write-Step "结束正在运行的程序"
+        foreach ($p in $running) {
+            Write-Host "    停止 PID $($p.Id)"
+            Stop-Process -Id $p.Id -Force
+        }
+        Start-Sleep -Milliseconds 500
+        Write-Ok "已结束 $($running.Count) 个进程"
+    }
+    else {
+        Write-Fail "程序正在运行，产物文件被占用，无法打包："
+        foreach ($p in $running) { Write-Host "      PID $($p.Id)   $($p.Path)" }
+        Write-Host ""
+        Write-Host "    请先关闭程序后重试；若确认可以直接结束它，用："
+        Write-Host "      .\scripts\publish.ps1 -StopRunning" -ForegroundColor Yellow
+        Write-Host ""
+        exit 1
+    }
+}
+
 if (Test-Path $outPath) {
     Write-Step "清理旧产物"
     Remove-Item $outPath -Recurse -Force

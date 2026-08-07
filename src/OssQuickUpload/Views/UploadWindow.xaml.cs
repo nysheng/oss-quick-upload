@@ -53,11 +53,30 @@ public partial class UploadWindow : Window
         UpdateHeader();
     }
 
+    /// 用户手动拖动过之后就不再自动归位，否则任务增减触发的 SizeChanged 会把窗口拽回去
+    private bool _userMoved;
+
     private void MoveToBottomRight()
     {
+        if (_userMoved) return;
+
+        // 窗体内有 12px 透明边距留给投影，视觉边缘要再往外补，贴边距离才是 16px
+        const double shadowMargin = 12;
+        const double gap = 16;
+
         var area = SystemParameters.WorkArea;
-        Left = area.Right - ActualWidth - 16;
-        Top  = area.Bottom - ActualHeight - 16;
+        Left = area.Right - ActualWidth - (gap - shadowMargin);
+        Top  = area.Bottom - ActualHeight - (gap - shadowMargin);
+    }
+
+    /// 无边框窗口默认无法拖动，手动接管
+    private void Root_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ButtonState != System.Windows.Input.MouseButtonState.Pressed) return;
+
+        _userMoved = true;
+        try { DragMove(); }
+        catch (InvalidOperationException) { /* 极少数情况下按键状态已变化 */ }
     }
 
     // ------------------------------------------------------------------
