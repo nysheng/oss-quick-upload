@@ -35,6 +35,7 @@ public partial class SettingsWindow : Window
         ConcurrencyBox.Text  = _config.MaxConcurrency.ToString();
         AutoCloseBox.Text    = _config.AutoCloseSeconds.ToString();
         MenuTextBox.Text     = _config.NormalizedMenuText();
+        LargeFileWarnBox.Text = _config.LargeFileWarnMB.ToString();
         AutoCopyBox.IsChecked = _config.AutoCopyCommand;
 
         CommandFormatBox.SelectedIndex = _config.CommandFormat switch
@@ -249,6 +250,13 @@ public partial class SettingsWindow : Window
             return false;
         }
         config.AutoCloseSeconds = autoClose;
+
+        if (!int.TryParse(LargeFileWarnBox.Text.Trim(), out int warnMb) || warnMb < 0)
+        {
+            error = "大文件提醒阈值必须是 0 或正整数（单位 MB，0 表示不提醒）。";
+            return false;
+        }
+        config.LargeFileWarnMB = warnMb;
 
         config.AutoCopyCommand = AutoCopyBox.IsChecked == true;
         config.CommandFormat = CommandFormatBox.SelectedIndex switch

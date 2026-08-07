@@ -4,6 +4,7 @@ using OssQuickUpload.Core.Config;
 using OssQuickUpload.Core.Device;
 using OssQuickUpload.Core.History;
 using OssQuickUpload.Core.Ipc;
+using OssQuickUpload.Core.Oss;
 using OssQuickUpload.Core.Shell;
 using OssQuickUpload.Core.Upload;
 using OssQuickUpload.Views;
@@ -157,11 +158,52 @@ public partial class App : Application
             }
         }
 
+        if (!ConfirmLargeFiles(paths)) { ShutdownIfIdle(); return; }
+
         EnsureUploadWindow();
         _queue!.Enqueue(paths);
 
         _uploadWindow!.Show();
         _uploadWindow.Activate();
+    }
+
+    /// <summary>
+    /// 大文件上传前确认。整批只弹一次，不是每个文件弹一次——
+    /// 多选十个大文件连弹十个对话框是灾难。
+    /// 返回 false 表示用户取消。
+    /// </summary>
+    private bool ConfirmLargeFiles(IReadOnlyList<string> paths)
+    {
+        int thresholdMb = _config.LargeFileWarnMB;
+        if (thresholdMb <= 0) return true;
+
+        long threshold = (long)thresholdMb * 1024 * 1024;
+        var large = new List<(string Name, long Size)>();
+
+        foreach (string p in paths)
+        {
+            try
+            {
+                var info = new FileInfo(p);
+                if (info.Exists && info.Length >= threshold)
+                    large.Add((info.Name, info.Length));
+            }
+            catch (Exception)
+            {
+                // 取不到大小就不拦，交给队列里的存在性校验去报错
+            }
+        }
+
+        if (large.Count == 0) return true;
+
+        var result = MessageBox.Show(
+            CostEstimate.BuildWarning(large),
+            "大文件上传确认",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Warning,
+            MessageBoxResult.Cancel);   // 默认落在取消，避免顺手回车就传了
+
+        return result == MessageBoxResult.OK;
     }
 
     private void EnsureUploadWindow()

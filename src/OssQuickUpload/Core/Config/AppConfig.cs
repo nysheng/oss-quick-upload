@@ -44,6 +44,12 @@ internal sealed class AppConfig
 
     public const string DefaultContextMenuText = "闪传到 OSS";
 
+    /// <summary>
+    /// 单个文件超过该大小（MB）时，上传前弹确认并展示费用估算。0 表示不提醒。
+    /// 不做硬性上限：用户可能确实要传几十 GB，但不该在毫无察觉的情况下产生高额下载费。
+    /// </summary>
+    public int LargeFileWarnMB { get; set; } = 1024;   // 默认 1GB
+
     // ---- 行为 ----
     public bool          AutoCopyCommand  { get; set; } = true;
     public CommandFormat CommandFormat    { get; set; } = CommandFormat.WithMd5;

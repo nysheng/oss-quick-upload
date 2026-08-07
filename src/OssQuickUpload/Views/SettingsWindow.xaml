@@ -151,6 +151,16 @@
                             <TextBlock Text="秒 · 0 表示不自动关闭" Style="{StaticResource T.Caption}"
                                        VerticalAlignment="Center" Margin="10,0,0,0"/>
                         </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="大文件提醒" Style="{StaticResource T.Label}" Width="112"/>
+                            <!-- 比其他数字框宽：这里可能填到 5 位数（如 10240 = 10GB） -->
+                            <TextBox x:Name="LargeFileWarnBox" Style="{StaticResource Input}" Width="88"/>
+                            <TextBlock Text="MB · 0 表示不提醒" Style="{StaticResource T.Caption}"
+                                       VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource T.Caption}" Margin="112,4,0,0"
+                                   Text="超过该大小的文件，上传前会弹出确认并估算 OSS 费用。下载流量按 GB 计费且每次都算，大文件务必留意。"/>
                     </StackPanel>
                 </Border>
 
